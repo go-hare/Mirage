@@ -1,0 +1,27 @@
+{
+  "name": "@mirage/logs-feature",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "nx": {
+    "name": "logs-feature",
+    "tags": ["scope:logs", "type:feature"]
+  },
+  "dependencies": {
+    "@mirage/logs-data-access": "workspace:*",
+    "@mirage/shared-ui": "workspace:*",
+    "@mirage/shared-util-desktop": "workspace:*",
+    "@mirage/shared-util-domain": "workspace:*",
+    "@mirage/shared-util-i18n": "workspace:*"
+  }
+}

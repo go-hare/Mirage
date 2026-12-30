@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    { "path": "./libs/shared/util-domain" },
+    { "path": "./libs/shared/util-desktop" },
+    { "path": "./libs/shared/util-i18n" },
+    { "path": "./libs/shared/data-access-ui" },
+    { "path": "./libs/shared/ui" },
+    { "path": "./libs/settings/data-access" },
+    { "path": "./libs/environments/data-access" },
+    { "path": "./libs/proxies/data-access" },
+    { "path": "./libs/logs/data-access" },
+    { "path": "./libs/logs/feature" },
+    { "path": "./libs/proxies/feature" },
+    { "path": "./libs/environments/feature" },
+    { "path": "./libs/settings/feature" },
+    { "path": "./apps/web" },
+    { "path": "./apps/desktop" }
+  ]
+}

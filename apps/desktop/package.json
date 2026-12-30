@@ -1,0 +1,11 @@
+{
+  "name": "@mirage/desktop",
+  "version": "0.19.3",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "desktop",
+    "projectType": "application",
+    "tags": ["scope:desktop", "type:app"]
+  }
+}

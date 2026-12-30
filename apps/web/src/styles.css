@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "@heroui/react/styles";
+@import "@mirage/shared-ui/styles.css";
+
+@source "../../../libs";
+@source "../../../node_modules/@heroui/react";

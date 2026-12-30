@@ -1,0 +1,195 @@
+:root {
+  /* Surfaces */
+  --ui-surface: #ffffff;
+  --ui-surface-muted: #f5f5f7;
+  --ui-surface-subtle: #f2f2f5;
+  --ui-surface-hover: #eaeaee;
+  --ui-surface-active: #e5e5ea;
+  --ui-surface-inverse: #141414;
+  --ui-surface-inverse-hover: #2a2a2e;
+  --ui-surface-backdrop: #181428;
+  --ui-surface-tint: #faf9fc;
+
+  /* Ink (Text) */
+  --ui-ink: #141414;
+  --ui-ink-strong: #2a2a30;
+  --ui-ink-secondary: #5f5f64;
+  --ui-ink-muted: #6e6e73;
+  --ui-ink-subtle: #8e8e93;
+  --ui-ink-faint: rgba(0, 0, 0, 0.4);
+
+  /* Borders / Lines */
+  --ui-line: rgba(0, 0, 0, 0.07);
+  --ui-line-subtle: rgba(0, 0, 0, 0.05);
+  --ui-line-strong: rgba(0, 0, 0, 0.14);
+  --ui-line-ink: #141414;
+
+  /* Semantic & Accent */
+  --ui-brand-human: #17614a;
+  --ui-brand-violet: #5b47c9;
+  --ui-brand-violet-soft: #eeeaff;
+  --ui-status-online: #22a25a;
+  --ui-status-online-bg: #e6f9ef;
+  --ui-status-online-ink: #15803d;
+  --ui-status-warn: #e2a300;
+  --ui-status-warn-bg: #fef3c7;
+  --ui-status-warn-ink: #b45309;
+  --ui-status-info: #0284c7;
+  --ui-status-info-bg: #e0f2fe;
+  --ui-status-info-ink: #0369a1;
+  --ui-danger: #c9372c;
+  --ui-danger-bg: #fff2f1;
+
+  /* Theme Surface Gradients (Default: Pastel Silk) */
+  --ui-gradient-rail: linear-gradient(180deg, #fff0e7 0%, #feeef2 34%, #f4edfc 64%, #eaedff 100%);
+  --ui-gradient-list: linear-gradient(180deg, #fff5ef 0%, #fff4f7 34%, #f8f3fd 64%, #f1f3ff 100%);
+  --ui-gradient-page: linear-gradient(180deg, #fff5ef 0%, #fff4f7 34%, #f8f3fd 64%, #f1f3ff 100%);
+  --ui-gradient-header: linear-gradient(180deg, rgba(255, 245, 239, 0.92) 0%, rgba(255, 245, 241, 0.88) 100%);
+  --ui-gradient-modal: linear-gradient(180deg, #fff6f1 0%, #fff5f8 34%, #f9f5fe 64%, #f3f5ff 100%);
+  --ui-gradient-banner: linear-gradient(135deg, #fff1e8 0%, #f6e9fa 50%, #e7f0ff 100%);
+
+  /* Shadows */
+  --shadow-modal: 0 40px 100px rgba(30, 20, 70, 0.12);
+  --shadow-popover: 0 18px 46px rgba(20, 18, 38, 0.14);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.04);
+
+  /* Motion & Scheme */
+  --scrollbar-width: auto;
+  --scrollbar-color: auto;
+  --mirage-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+:root[data-theme='pure-white'] {
+  --ui-gradient-rail: #f7f7f9;
+  --ui-gradient-list: #ffffff;
+  --ui-gradient-page: #ffffff;
+  --ui-gradient-header: rgba(255, 255, 255, 0.92);
+  --ui-gradient-modal: #ffffff;
+  --ui-gradient-banner: #f5f5f7;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  /* Surfaces */
+  --ui-surface: #141418;
+  --ui-surface-muted: #1d1d24;
+  --ui-surface-subtle: #23232c;
+  --ui-surface-hover: #2c2c37;
+  --ui-surface-active: #343442;
+  --ui-surface-inverse: #f4f4f6;
+  --ui-surface-inverse-hover: #e2e2e8;
+  --ui-surface-backdrop: #05050a;
+  --ui-surface-tint: #191920;
+
+  /* Ink (Text) */
+  --ui-ink: #f3f3f6;
+  --ui-ink-strong: #e4e4ea;
+  --ui-ink-secondary: #b4b4c0;
+  --ui-ink-muted: #8e8e9c;
+  --ui-ink-subtle: #6e6e7c;
+  --ui-ink-faint: rgba(255, 255, 255, 0.36);
+
+  /* Borders / Lines */
+  --ui-line: rgba(255, 255, 255, 0.09);
+  --ui-line-subtle: rgba(255, 255, 255, 0.055);
+  --ui-line-strong: rgba(255, 255, 255, 0.18);
+  --ui-line-ink: #f3f3f6;
+
+  /* Shadows */
+  --shadow-modal: 0 40px 100px rgba(0, 0, 0, 0.55);
+  --shadow-popover: 0 18px 46px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
+
+  /* Semantic & Accent */
+  --ui-brand-human: #5eead4;
+  --ui-brand-violet: #a78bfa;
+  --ui-brand-violet-soft: rgba(139, 92, 246, 0.2);
+  --ui-status-online: #34d399;
+  --ui-status-online-bg: rgba(16, 185, 129, 0.16);
+  --ui-status-online-ink: #6ee7b7;
+  --ui-status-warn: #fbbf24;
+  --ui-status-warn-bg: rgba(245, 158, 11, 0.16);
+  --ui-status-warn-ink: #fcd34d;
+  --ui-status-info: #38bdf8;
+  --ui-status-info-bg: rgba(14, 165, 233, 0.16);
+  --ui-status-info-ink: #7dd3fc;
+  --ui-danger: #f87171;
+  --ui-danger-bg: rgba(239, 68, 68, 0.16);
+
+  /* Theme Surface Gradients (Dark) */
+  --ui-gradient-rail: linear-gradient(180deg, #1c1822 0%, #191724 45%, #141826 100%);
+  --ui-gradient-list: linear-gradient(180deg, #17161e 0%, #14141a 55%, #12141c 100%);
+  --ui-gradient-page: linear-gradient(180deg, #17161e 0%, #14141a 55%, #12141c 100%);
+  --ui-gradient-header: linear-gradient(180deg, rgba(24, 22, 31, 0.92) 0%, rgba(20, 20, 26, 0.88) 100%);
+  --ui-gradient-modal: linear-gradient(180deg, #1e1c27 0%, #171720 55%, #151621 100%);
+  --ui-gradient-banner: linear-gradient(135deg, rgba(217, 119, 87, 0.18) 0%, rgba(139, 92, 246, 0.18) 52%, rgba(56, 189, 248, 0.16) 100%);
+
+  color-scheme: dark;
+}
+
+@theme {
+  /* Surfaces */
+  --color-surface: var(--ui-surface);
+  --color-surface-muted: var(--ui-surface-muted);
+  --color-surface-subtle: var(--ui-surface-subtle);
+  --color-surface-hover: var(--ui-surface-hover);
+  --color-surface-active: var(--ui-surface-active);
+  --color-surface-inverse: var(--ui-surface-inverse);
+  --color-surface-inverse-hover: var(--ui-surface-inverse-hover);
+  --color-surface-backdrop: var(--ui-surface-backdrop);
+  --color-surface-tint: var(--ui-surface-tint);
+
+  /* Ink (Text) */
+  --color-ink: var(--ui-ink);
+  --color-ink-strong: var(--ui-ink-strong);
+  --color-ink-secondary: var(--ui-ink-secondary);
+  --color-ink-muted: var(--ui-ink-muted);
+  --color-ink-subtle: var(--ui-ink-subtle);
+  --color-ink-faint: var(--ui-ink-faint);
+
+  /* Borders / Lines */
+  --color-line: var(--ui-line);
+  --color-line-subtle: var(--ui-line-subtle);
+  --color-line-strong: var(--ui-line-strong);
+  --color-line-ink: var(--ui-line-ink);
+
+  /* Semantic & Accent */
+  --color-brand-human: var(--ui-brand-human);
+  --color-brand-violet: var(--ui-brand-violet);
+  --color-brand-violet-soft: var(--ui-brand-violet-soft);
+  --color-status-online: var(--ui-status-online);
+  --color-status-online-bg: var(--ui-status-online-bg);
+  --color-status-online-ink: var(--ui-status-online-ink);
+  --color-status-warn: var(--ui-status-warn);
+  --color-status-warn-bg: var(--ui-status-warn-bg);
+  --color-status-warn-ink: var(--ui-status-warn-ink);
+  --color-status-info: var(--ui-status-info);
+  --color-status-info-bg: var(--ui-status-info-bg);
+  --color-status-info-ink: var(--ui-status-info-ink);
+  --color-danger: var(--ui-danger);
+  --color-danger-bg: var(--ui-danger-bg);
+
+  /* Radii */
+  --radius-modal: 28px;
+  --radius-panel: 20px;
+  --radius-bubble: 18px;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-item: 12px;
+  --radius-chip: 10px;
+
+  /* Shadows */
+  --shadow-modal: var(--shadow-modal);
+  --shadow-popover: var(--shadow-popover);
+  --shadow-card: var(--shadow-card);
+
+  /* Typography */
+  --text-2xs: 11px;
+  --text-ui-xs: 12px;
+  --text-ui-sm: 12.5px;
+  --text-ui: 13px;
+  --text-ui-md: 13.5px;
+  --text-ui-base: 14px;
+  --text-ui-lg: 15px;
+}

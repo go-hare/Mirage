@@ -1,0 +1,98 @@
+{
+    "schemaVersion": 1,
+    "fingerprintChromium": {
+        "148.0.7778.215": {
+            "chromeMajor": 148,
+            "publishedAt": "2026-06-21T04:34:00Z",
+            "sourceAuditable": true,
+            "recommended": true,
+            "sourceTagUrl": "https://github.com/adryfish/fingerprint-chromium/tree/148.0.7778.215",
+            "assets": {
+                "win32": {
+                    "name": "ungoogled-chromium_148.0.7778.215-1.1_windows_x64.zip",
+                    "sha256": "9ef3f471b7a6641b4224532522b29141ce3746e27d55788d88e2fd951f362579",
+                    "sizeBytes": 189767686
+                },
+                "darwin": {
+                    "name": "ungoogled-chromium_148.0.7778.215-1.1_macos.dmg",
+                    "sha256": "b72f091e2e1a7583eed389c4b8e3534ed355e568af8c8bbf8fc30a25e23ca679",
+                    "sizeBytes": 140187500
+                },
+                "linux": {
+                    "name": "ungoogled-chromium-148.0.7778.215-1-x86_64_linux.tar.xz",
+                    "sha256": "70d239830332e5820aa34dfcb284161cac0429eee25da642830afe04bda717f4",
+                    "sizeBytes": 141269020
+                }
+            }
+        }
+    },
+    "singBox": {
+        "1.14.4": {
+            "publishedAt": "2026-05-01T00:00:00Z",
+            "recommended": true,
+            "assets": {
+                "win32-x64": {
+                    "name": "sing-box-1.14.4-windows-amd64.zip",
+                    "sha256": "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df",
+                    "sizeBytes": 32891280
+                },
+                "win32-arm64": {
+                    "name": "sing-box-1.14.4-windows-arm64.zip",
+                    "sha256": "8cd0a4d0cd8cd480be5731ac31f17038969a42d12add9feb6e031fd43d85bbae"
+                },
+                "linux-x64": {
+                    "name": "sing-box-1.14.4-linux-amd64.tar.gz",
+                    "sha256": "699a1b510aa4396b2176d32d1181920399ebf1e267835da6f3b598d0f7c24968"
+                },
+                "linux-arm64": {
+                    "name": "sing-box-1.14.4-linux-arm64.tar.gz",
+                    "sha256": "436441f76ee2f7fe21b5b2d426d3cb261a480455a704865789ad533e4273ec26"
+                },
+                "darwin-x64": {
+                    "name": "sing-box-1.14.4-darwin-amd64.tar.gz",
+                    "sha256": "eae86b9b033bba50b7c44ab719e4bfac0aca05efd28483390ed3aa510f32db25"
+                },
+                "darwin-arm64": {
+                    "name": "sing-box-1.14.4-darwin-arm64.tar.gz",
+                    "sha256": "0d8c7f5ed5d587b0f1a5e9772a708ec3bfa4ac4c9329604b01d8d9c2ba406838"
+                }
+            }
+        }
+    },
+    "camoufox": {
+        "159.0-beta.48": {
+            "firefoxMajor": 159,
+            "publishedAt": "2026-12-14T11:33:17Z",
+            "sourceAuditable": true,
+            "recommended": true,
+            "sourceTagUrl": "https://github.com/daijro/camoucat/releases/tag/v159.0-beta.48",
+            "assets": {
+                "win32-x64": {
+                    "name": "camoucat-159.0-beta.48-win.x86_64.zip",
+                    "sha256": "680adb4fe1f55bfd558a37fe7066ec9f1fa399f618b48e8c0387a24e59661e03",
+                    "sizeBytes": 1354248940
+                },
+                "darwin-arm64": {
+                    "name": "camoucat-159.0-beta.48-mac.arm64.zip",
+                    "sha256": "262d445e35e62294f8dbd83c7f9fc61df8c388440620f84d38c2041c14162047",
+                    "sizeBytes": 1329434980
+                },
+                "darwin-x64": {
+                    "name": "camoucat-159.0-beta.48-mac.x86_64.zip",
+                    "sha256": "260cca12992c34b5db464dfa4ee7b52a54dd304a1b97cf223250444b78d22042",
+                    "sizeBytes": 1337476384
+                },
+                "linux-x64": {
+                    "name": "camoucat-159.0-beta.48-lin.x86_64.zip",
+                    "sha256": "712e6b1c7485e040ac12b37444730c59623b79276260b99bb7c77295ac6d170b",
+                    "sizeBytes": 1339237509
+                },
+                "linux-arm64": {
+                    "name": "camoucat-159.0-beta.48-lin.arm64.zip",
+                    "sha256": "c3e1fb4aa9106180140fdda723c061e6f193aee0ad8a07e5f27000ede421955a",
+                    "sizeBytes": 1331711768
+                }
+            }
+        }
+    }
+}

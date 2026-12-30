@@ -1,0 +1,26 @@
+{
+  "name": "@mirage/web",
+  "version": "0.19.3",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "web",
+    "projectType": "application",
+    "tags": ["scope:web", "type:app"]
+  },
+  "dependencies": {
+    "@mirage/environments-data-access": "workspace:*",
+    "@mirage/environments-feature": "workspace:*",
+    "@mirage/logs-data-access": "workspace:*",
+    "@mirage/logs-feature": "workspace:*",
+    "@mirage/proxies-data-access": "workspace:*",
+    "@mirage/proxies-feature": "workspace:*",
+    "@mirage/settings-data-access": "workspace:*",
+    "@mirage/settings-feature": "workspace:*",
+    "@mirage/shared-data-access-ui": "workspace:*",
+    "@mirage/shared-ui": "workspace:*",
+    "@mirage/shared-util-desktop": "workspace:*",
+    "@mirage/shared-util-domain": "workspace:*",
+    "@mirage/shared-util-i18n": "workspace:*"
+  }
+}
