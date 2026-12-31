@@ -935,7 +935,7 @@ test('Encrypted access token protection: safeStorage encryption, Fail-Closed pla
         body: { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
     });
     assert.equal(pathMcpRes.status, 200);
-    assert.equal(pathMcpRes.json.result.tools.length, 5);
+    assert.equal(pathMcpRes.json.result.tools.length, 14);
     assert.equal(pathMcpRes.text.includes(initialToken), false);
 
     const bearerVerRes = await httpRequest({

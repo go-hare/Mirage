@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowRightCircle,
+  Bot,
   CheckCircle2,
   Copy,
   Edit3,
@@ -480,10 +481,21 @@ export function ProfileDetailView({
                     {isEphemeral ? t('临时', 'Ephemeral') : t('持久', 'Persistent')}
                   </span>
                   {environment.isRunning ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      {t('运行中', 'Running')}
-                    </span>
+                    <>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        {t('运行中', 'Running')}
+                      </span>
+                      {(environment.activeCdpSessions ?? 0) > 0 ? (
+                        <span
+                          title={t('AI 正在操控此环境', 'Controlled by an AI agent')}
+                          className="inline-flex items-center gap-1 rounded-full bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:bg-violet-400/20 dark:text-violet-300"
+                        >
+                          <Bot className="h-3 w-3" />
+                          <span>{t('AI 操控中', 'AI controlled')}</span>
+                        </span>
+                      ) : null}
+                    </>
                   ) : (
                     <span className="text-[12px] text-ink-muted">
                       {t('未运行', 'Stopped')}

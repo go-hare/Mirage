@@ -17,6 +17,7 @@ const SNIPPET_TABS: readonly {
   readonly id: SnippetTab;
   readonly label: string;
 }[] = [
+  { id: 'mirageMcp', label: 'Mirage MCP' },
   { id: 'playwrightMcp', label: 'Playwright MCP' },
   { id: 'devtoolsMcp', label: 'DevTools MCP' },
   { id: 'cdpCode', label: 'CDP Script' },
@@ -36,7 +37,7 @@ export function AutomationSettingsPanel() {
 
   const [portInput, setPortInput] = useState(String(status?.port ?? 18922));
   const [token, setToken] = useState<string>('');
-  const [snippetTab, setSnippetTab] = useState<SnippetTab>('playwrightMcp');
+  const [snippetTab, setSnippetTab] = useState<SnippetTab>('mirageMcp');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

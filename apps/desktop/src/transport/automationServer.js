@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../domain/appVersion.js';
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { validateTransport, requestVersion, MODERN_MCP_VERSION } from '../domain/mcpProtocol.js';
 import {
@@ -17,6 +18,7 @@ import {
 import { parseCdpHttpRoute } from '../domain/cdpGuardPolicy.js';
 import { createCdpGuard } from './cdpGuardRelay.js';
 import { createMcpHandler } from './mcpServer.js';
+import { createMcpPageSessionPool } from './mcpPageSessionPool.js';
 
 export const MAX_AUTOMATION_BODY_BYTES = 256 * 1024;
 
@@ -211,8 +213,25 @@ export class AutomationServer {
                 ? cdpGuardOptions.isHumanizeInputEnabled
                 : null;
 
+        this.mcpPageSessionPool = createMcpPageSessionPool({
+            backend,
+            getBoundPort: () => this.boundPort || DEFAULT_AUTOMATION_PORT,
+            getRequiredToken: this.getRequiredToken,
+            ...(cdpGuardOptions.WebSocketImpl
+                ? { WebSocketImpl: cdpGuardOptions.WebSocketImpl }
+                : {}),
+            ...(cdpGuardOptions.mcpPageIdleTimeoutMs !== undefined
+                ? { idleTimeoutMs: cdpGuardOptions.mcpPageIdleTimeoutMs }
+                : {}),
+            ...(cdpGuardOptions.mcpPageCommandTimeoutMs !== undefined
+                ? { commandTimeoutMs: cdpGuardOptions.mcpPageCommandTimeoutMs }
+                : {}),
+            onAuditEvent: this.onAuditEvent,
+        });
+
         this.mcpHandler = createMcpHandler({
             backend,
+            pagePool: this.mcpPageSessionPool,
             serverVersion,
             onAuditEvent: this.onAuditEvent,
         });
@@ -253,6 +272,7 @@ export class AutomationServer {
     }
 
     disconnectAllSessions() {
+        this.mcpPageSessionPool.closeAll();
         this.cdpGuard.closeAll();
     }
 
@@ -396,6 +416,7 @@ export class AutomationServer {
     }
 
     async stop() {
+        this.mcpPageSessionPool.closeAll();
         this.cdpGuard.closeAll();
 
         const server = this.server;
@@ -665,6 +686,13 @@ export class AutomationServer {
         }
 
         if (method === 'DELETE') {
+            const deleteSessionId =
+                typeof req.headers['mcp-session-id'] === 'string'
+                    ? req.headers['mcp-session-id'].trim()
+                    : '';
+            if (deleteSessionId) {
+                await this.mcpPageSessionPool.releaseOwner(deleteSessionId);
+            }
             res.writeHead(204, BASE_SECURITY_HEADERS);
             res.end();
             return;
@@ -757,15 +785,30 @@ export class AutomationServer {
             sendJson(res, 400, invalid);
             return;
         }
-        const rpcResponse = await this.mcpHandler.handlePayload(parsed);
+        const incomingSessionId =
+            typeof req.headers['mcp-session-id'] === 'string'
+                ? req.headers['mcp-session-id'].trim()
+                : '';
+        const hasInitialize = Array.isArray(parsed)
+            ? parsed.some((item) => item && item.method === 'initialize')
+            : Boolean(parsed && parsed.method === 'initialize');
+        const effectiveSessionId =
+            incomingSessionId || (hasInitialize ? randomUUID() : '');
+        const responseHeaders = effectiveSessionId
+            ? { 'Mcp-Session-Id': effectiveSessionId }
+            : {};
+
+        const rpcResponse = await this.mcpHandler.handlePayload(parsed, {
+            sessionId: effectiveSessionId,
+        });
         if (rpcResponse === null) {
-            res.writeHead(202, BASE_SECURITY_HEADERS);
+            res.writeHead(202, { ...BASE_SECURITY_HEADERS, ...responseHeaders });
             res.end();
             return;
         }
 
         const missingModernMethod = requestVersion(parsed) === MODERN_MCP_VERSION && rpcResponse.error?.code === -32601;
-        sendJson(res, missingModernMethod ? 404 : 200, rpcResponse);
+        sendJson(res, missingModernMethod ? 404 : 200, rpcResponse, responseHeaders);
     }
 
     async handleRestRequest(req, res, urlObj) {

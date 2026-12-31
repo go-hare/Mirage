@@ -27,13 +27,44 @@ const {
 } = exports;
 
 test('complete setup combines the selected client configuration and AI instructions in one copy', () => {
-    for (const tab of ['cdpCode', 'devtoolsMcp', 'playwrightMcp']) {
+    for (const tab of ['mirageMcp', 'cdpCode', 'devtoolsMcp', 'playwrightMcp']) {
         const text = buildAutomationSetup({ port: 18922, tokenSegment: 'synthetic-test-token', tab, locale: 'zh-CN' });
         assert.ok(text.includes('## 接入配置'));
         assert.ok(text.includes('synthetic-test-token'));
         assert.ok(text.includes('Mirage AI-First'));
         assert.ok(text.includes(tab === 'cdpCode' ? '```javascript' : '```json'));
     }
+});
+
+test('Mirage MCP outputs single-server native concurrent mcpServers JSON', () => {
+    const authed = JSON.parse(
+        buildAutomationSnippet({
+            port: 18924,
+            tokenSegment: '<ACCESS_TOKEN>',
+            tab: 'mirageMcp',
+        }),
+    );
+    assert.deepEqual(authed, {
+        mcpServers: {
+            mirage: {
+                url: 'http://127.0.0.1:18924/t/<ACCESS_TOKEN>/mcp',
+            },
+        },
+    });
+    const unauthed = JSON.parse(
+        buildAutomationSnippet({
+            port: 18922,
+            tokenSegment: '',
+            tab: 'mirageMcp',
+        }),
+    );
+    assert.deepEqual(unauthed, {
+        mcpServers: {
+            mirage: {
+                url: 'http://127.0.0.1:18922/mcp',
+            },
+        },
+    });
 });
 
 test('DevTools MCP outputs client-agnostic mcpServers JSON combining HTTP profile management and chrome-devtools-mcp', () => {
@@ -163,7 +194,7 @@ test('CDP script generates Playwright connectOverCDP code with and without auth 
 });
 
 test('buildAgentPlaybook generates token-free neutral orchestration rules without lease or manual-handoff jargon', () => {
-    for (const tab of ['cdpCode', 'devtoolsMcp', 'playwrightMcp']) {
+    for (const tab of ['mirageMcp', 'cdpCode', 'devtoolsMcp', 'playwrightMcp']) {
         for (const locale of ['en-US', 'zh-CN']) {
             const playbook = buildAgentPlaybook({
                 port: 18922,

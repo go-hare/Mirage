@@ -8,6 +8,17 @@ import {
     validateProfileAction,
     validateProfileListFilters,
 } from '../domain/automationPolicy.js';
+import {
+    validateBatchProfilesArgs,
+    validatePageClickArgs,
+    validatePageEvalArgs,
+    validatePageNavigateArgs,
+    validatePageScreenshotArgs,
+    validatePageScrollArgs,
+    validatePageSnapshotArgs,
+    validatePageTabsArgs,
+    validatePageTypeArgs,
+} from '../domain/mcpPagePolicy.js';
 
 export const SUPPORTED_MCP_PROTOCOL_VERSIONS = LEGACY_MCP_VERSIONS;
 export const DEFAULT_MCP_PROTOCOL_VERSION = '2025-06-18';
@@ -259,6 +270,272 @@ export const MCP_TOOLS = [
             },
         },
     },
+    {
+        name: 'batch_profiles',
+        description:
+            'Start or stop multiple Mirage profiles concurrently in one call (bounded concurrency pool). Returns per-profile results without failing the whole batch on one error.',
+        annotations: {
+            title: 'Batch Start or Stop Profiles',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['action', 'profiles'],
+            properties: {
+                action: { type: 'string', enum: ['start', 'stop'] },
+                profiles: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 20,
+                    description: 'Array of profile names or { profileId | name } selectors.',
+                },
+                concurrency: { type: 'integer', minimum: 1, maximum: 10 },
+                background: { type: 'boolean' },
+                clearCache: { type: 'boolean' },
+                force: { type: 'boolean' },
+            },
+        },
+    },
+    {
+        name: 'page_tabs',
+        description:
+            'Manage tabs or release the Guarded CDP page session for a specific profile (supports parallel multi-profile control).',
+        annotations: {
+            title: 'Profile Tabs & Session Release',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                action: {
+                    type: 'string',
+                    enum: ['list', 'new', 'select', 'close', 'release'],
+                },
+                targetId: { type: 'string' },
+                url: { type: 'string' },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+                force: { type: 'boolean' },
+            },
+        },
+    },
+    {
+        name: 'page_navigate',
+        description:
+            'Navigate, go back/forward, or reload a page in the selected profile over Guarded CDP (parallel-safe across different profiles).',
+        annotations: {
+            title: 'Navigate Profile Page',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                action: { type: 'string', enum: ['goto', 'back', 'forward', 'reload'] },
+                url: { type: 'string' },
+                waitUntil: { type: 'string', enum: ['load', 'domcontentloaded', 'none'] },
+                timeoutMs: { type: 'integer', minimum: 1000, maximum: 60000 },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
+    {
+        name: 'page_snapshot',
+        description:
+            'Capture a compact interactive DOM snapshot with stable element refs (e1, e2, ...) and visible text preview for the selected profile.',
+        annotations: {
+            title: 'Snapshot Profile Page',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                maxElements: { type: 'integer', minimum: 10, maximum: 300 },
+                maxTextChars: { type: 'integer', minimum: 200, maximum: 20000 },
+                selector: { type: 'string' },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
+    {
+        name: 'page_click',
+        description:
+            'Click an element by snapshot ref (e.g. "e1"), CSS selector, or viewport coordinates through Guarded CDP with Bezier humanized pointer shaping.',
+        annotations: {
+            title: 'Click Element in Profile',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                ref: { type: 'string' },
+                selector: { type: 'string' },
+                x: { type: 'number', minimum: 0 },
+                y: { type: 'number', minimum: 0 },
+                button: { type: 'string', enum: ['left', 'right', 'middle'] },
+                clickCount: { type: 'integer', enum: [1, 2] },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
+    {
+        name: 'page_type',
+        description:
+            'Focus an optional element, optionally clear it, type chunked text through Guarded CDP humanized input shaping, and optionally press a key or submit.',
+        annotations: {
+            title: 'Type Text or Key in Profile',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                ref: { type: 'string' },
+                selector: { type: 'string' },
+                text: { type: 'string', maxLength: 10000 },
+                key: { type: 'string' },
+                clear: { type: 'boolean' },
+                submit: { type: 'boolean' },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
+    {
+        name: 'page_scroll',
+        description:
+            'Scroll the selected profile page using native mouseWheel events shaped by Guarded CDP.',
+        annotations: {
+            title: 'Scroll Profile Page',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] },
+                amount: { type: 'number', minimum: 50, maximum: 5000 },
+                ref: { type: 'string' },
+                selector: { type: 'string' },
+                x: { type: 'number', minimum: 0 },
+                y: { type: 'number', minimum: 0 },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
+    {
+        name: 'page_screenshot',
+        description:
+            'Capture a PNG or JPEG screenshot of the selected profile page and return it as an MCP image content block.',
+        annotations: {
+            title: 'Screenshot Profile Page',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                format: { type: 'string', enum: ['png', 'jpeg'] },
+                quality: { type: 'integer', minimum: 10, maximum: 100 },
+                fullPage: { type: 'boolean' },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
+    {
+        name: 'page_eval',
+        description:
+            'Evaluate a read-only JavaScript expression in the selected profile page and return its JSON-serializable value. Avoid mutating inputs or triggering synthetic clicks.',
+        annotations: {
+            title: 'Evaluate JS in Profile',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            oneOf: [{ required: ['profileId'] }, { required: ['name'] }],
+            properties: {
+                ...PROFILE_SELECTOR_PROPERTIES,
+                targetId: { type: 'string' },
+                expression: { type: 'string', minLength: 1, maxLength: 16000 },
+                awaitPromise: { type: 'boolean' },
+                agentId: {
+                    type: 'string',
+                    description: 'Optional agent identifier for exclusive per-profile ownership locking.',
+                },
+            },
+        },
+    },
 ];
 
 function isPlainObject(value) {
@@ -331,6 +608,7 @@ function buildToolError(error) {
 
 export function createMcpHandler({
     backend,
+    pagePool = null,
     serverName = DEFAULT_MCP_SERVER_NAME,
     serverVersion = DEFAULT_MCP_SERVER_VERSION,
     onAuditEvent = null,
@@ -369,6 +647,20 @@ export function createMcpHandler({
                 args.cookiesText || args.cookies,
             );
         }
+        if (toolName === 'batch_profiles' && Array.isArray(args.profiles)) {
+            summary.batchCount = args.profiles.length;
+        }
+        if (typeof args.agentId === 'string') summary.agentId = args.agentId;
+        if (typeof args.targetId === 'string') summary.targetId = args.targetId;
+        if (typeof args.ref === 'string') summary.ref = args.ref;
+        if (typeof args.text === 'string') {
+            summary.hasText = true;
+            summary.textLength = args.text.length;
+        }
+        if (typeof args.expression === 'string') {
+            summary.hasExpression = true;
+            summary.expressionLength = args.expression.length;
+        }
         return summary;
     }
 
@@ -396,7 +688,101 @@ export function createMcpHandler({
         return { profileId, profileName };
     }
 
-    async function executeTool(name, rawArgs) {
+    function requirePagePool() {
+        if (!pagePool) {
+            throw createValidationError(
+                'Native MCP page automation pool is unavailable',
+                'PAGE_AUTOMATION_UNAVAILABLE',
+                503,
+            );
+        }
+        return pagePool;
+    }
+
+    async function runBatchProfiles(validated) {
+        const results = new Array(validated.profiles.length);
+        let nextIndex = 0;
+        const workerCount = Math.min(validated.concurrency, validated.profiles.length);
+        const runWorker = async () => {
+            while (true) {
+                const idx = nextIndex++;
+                if (idx >= validated.profiles.length) return;
+                const item = validated.profiles[idx];
+                try {
+                    const data =
+                        validated.action === 'start'
+                            ? await backend.startProfile(item)
+                            : await backend.stopProfile(item);
+                    results[idx] = {
+                        ok: true,
+                        profileId: data.profileId,
+                        name: data.name,
+                        data,
+                    };
+                } catch (err) {
+                    const errCode =
+                        err && typeof err === 'object' && typeof err.code === 'string'
+                            ? err.code
+                            : 'TOOL_EXECUTION_ERROR';
+                    results[idx] = {
+                        ok: false,
+                        ...(item.profileId ? { profileId: item.profileId } : {}),
+                        ...(item.name ? { name: item.name } : {}),
+                        error: {
+                            code: errCode,
+                            message: sanitizeAutomationErrorMessage(err, 'Operation failed'),
+                        },
+                    };
+                }
+            }
+        };
+        await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+        const succeeded = results.filter((r) => r.ok).length;
+        return {
+            action: validated.action,
+            total: results.length,
+            succeeded,
+            failed: results.length - succeeded,
+            results,
+        };
+    }
+
+    function buildToolResponseForName(toolName, data) {
+        if (toolName === 'page_snapshot' && data && typeof data.compactText === 'string') {
+            const structured = {
+                profileId: data.profileId,
+                profileName: data.profileName,
+                targetId: data.targetId,
+                ...(data.snapshot || {}),
+            };
+            return {
+                content: [{ type: 'text', text: data.compactText }],
+                structuredContent: structured,
+                isError: false,
+            };
+        }
+        if (toolName === 'page_screenshot' && data && typeof data.base64 === 'string') {
+            const meta = {
+                profileId: data.profileId,
+                profileName: data.profileName,
+                targetId: data.targetId,
+                url: data.url,
+                mimeType: data.mimeType,
+                bytes: data.bytes,
+            };
+            return {
+                content: [
+                    { type: 'image', data: data.base64, mimeType: data.mimeType },
+                    { type: 'text', text: JSON.stringify(meta, null, 2) },
+                ],
+                structuredContent: meta,
+                isError: false,
+            };
+        }
+        return buildToolSuccess(data);
+    }
+
+    async function executeTool(name, rawArgs, context = {}) {
         if (rawArgs !== undefined && !isPlainObject(rawArgs)) {
             throw createValidationError(
                 'Tool arguments must be a JSON object',
@@ -426,6 +812,33 @@ export function createMcpHandler({
                 const validated = validateManageProfileArgs(args);
                 return backend.manageProfile(validated);
             }
+            case 'batch_profiles': {
+                return runBatchProfiles(validateBatchProfilesArgs(args));
+            }
+            case 'page_tabs': {
+                return requirePagePool().pageTabs(validatePageTabsArgs(args), context);
+            }
+            case 'page_navigate': {
+                return requirePagePool().pageNavigate(validatePageNavigateArgs(args), context);
+            }
+            case 'page_snapshot': {
+                return requirePagePool().pageSnapshot(validatePageSnapshotArgs(args), context);
+            }
+            case 'page_click': {
+                return requirePagePool().pageClick(validatePageClickArgs(args), context);
+            }
+            case 'page_type': {
+                return requirePagePool().pageType(validatePageTypeArgs(args), context);
+            }
+            case 'page_scroll': {
+                return requirePagePool().pageScroll(validatePageScrollArgs(args), context);
+            }
+            case 'page_screenshot': {
+                return requirePagePool().pageScreenshot(validatePageScreenshotArgs(args), context);
+            }
+            case 'page_eval': {
+                return requirePagePool().pageEval(validatePageEvalArgs(args), context);
+            }
             default: {
                 const availableTools = MCP_TOOLS.map((tool) => tool.name).join(', ');
                 const unknownErr = new Error(
@@ -437,7 +850,7 @@ export function createMcpHandler({
         }
     }
 
-    async function handleSingleMessage(msg) {
+    async function handleSingleMessage(msg, context = {}) {
         const version = requestVersion(msg);
         if (version && !MCP_VERSIONS.includes(version)) {
             emitAudit({
@@ -451,12 +864,12 @@ export function createMcpHandler({
             });
             return unsupportedVersion(msg?.id, version);
         }
-        const response = await dispatch(msg);
+        const response = await dispatch(msg, context);
         if (version === MODERN_MCP_VERSION && response?.result) response.result.resultType = 'complete';
         return response;
     }
 
-    async function dispatch(msg) {
+    async function dispatch(msg, context = {}) {
         if (!isPlainObject(msg) || msg.jsonrpc !== '2.0') {
             emitAudit({
                 level: 'warn',
@@ -521,7 +934,7 @@ export function createMcpHandler({
                         },
                         serverInfo: { name: serverName, version: serverVersion },
                         instructions:
-                            'Mirage manages persistent browser profiles and fail-closed proxy routing. Use list_profiles, start_profile, or switch_active_profile to select a profile, then use standard @playwright/mcp, chrome-devtools-mcp, or Playwright connectOverCDP against the profile-specific profileCdpEndpoint or wsEndpoint for page automation. Keep page interactions trusted: always use native click, fill, fill_form, type_text, and press_key tools so Guarded CDP shapes realistic pointer curves and keystroke rhythms; never mutate inputs (.value =) or trigger el.click() or dispatchEvent via evaluate_script (reserve evaluate_script for read-only inspection), and prefer type_text or chunked input for >= 100-char fields. Whenever any tool or CDP session errors, disconnects, or stops responding, inspect the returned error.details, list_profiles(name=..., view="detail") diagnostics, or mirage://diagnostics to see stalled commands and runtime errors before choosing the next action.',
+                            'Mirage manages persistent browser profiles and fail-closed proxy routing, with native concurrent multi-profile page tools routed through Guarded CDP. Call list_profiles, start_profile, or batch_profiles to launch profiles in parallel, then drive multiple profiles simultaneously with page_navigate, page_snapshot, page_click, page_type, page_scroll, page_screenshot, page_eval, and page_tabs (release with action="release" when done, or let idle cleanup release automatically). External @playwright/mcp, chrome-devtools-mcp, or Playwright connectOverCDP clients remain supported via each profile-specific profileCdpEndpoint or wsEndpoint. Keep page interactions trusted: always use native page_click, page_type, page_scroll, click, fill, fill_form, type_text, and press_key tools so Guarded CDP shapes realistic pointer curves and keystroke rhythms; never mutate inputs (.value =) or trigger el.click() or dispatchEvent via page_eval or evaluate_script (reserve them for read-only inspection), and prefer chunked typing for >= 100-char fields. Whenever any tool or CDP session errors, disconnects, or stops responding, inspect error.details, list_profiles(name=..., view="detail") diagnostics, or mirage://diagnostics before choosing the next action.',
                     });
                 }
 
@@ -560,7 +973,7 @@ export function createMcpHandler({
                             ? `${toolName}:${safeArgs.action}`
                             : toolName;
                     try {
-                        const data = await executeTool(toolName, params.arguments);
+                        const data = await executeTool(toolName, params.arguments, context);
                         const durationMs = Math.max(0, Date.now() - startedAt);
                         const { profileId, profileName } =
                             extractProfileIdentity(safeArgs, data);
@@ -579,7 +992,7 @@ export function createMcpHandler({
                             message: `MCP 调用 ${actionLabel}${targetLabel} 成功（${durationMs}ms）`,
                             details: summarizeMcpArgs(toolName, safeArgs),
                         });
-                        return buildJsonRpcResult(id, buildToolSuccess(data));
+                        return buildJsonRpcResult(id, buildToolResponseForName(toolName, data));
                     } catch (toolErr) {
                         const durationMs = Math.max(0, Date.now() - startedAt);
                         const { profileId, profileName } =
@@ -673,10 +1086,10 @@ export function createMcpHandler({
                             '# Mirage AI-First Agent Playbook',
                             '',
                             '1. Discover ready profiles: call `list_profiles` with `status: "idle"` (automatically excludes busy profiles, profiles mid-launch/close, and profiles with unhealthy bound proxies) or filter directly by `name` or `query`. If `start_profile` or CDP connection returns `409 PROFILE_BUSY`, another agent already occupies that profile—re-query `status: "idle"` and pick another profile.',
-                            '2. Start safely without stealing focus: call `start_profile` (`background: true` is automatic). For parallel sessions, always connect to each profile\'s returned profile-scoped `wsEndpoint` (`browser.contexts()[0]`) rather than the shared default CDP slot.',
-                            '3. Keep page interactions trusted: always use native CDP click, scroll, and typing tools so Guarded CDP shapes realistic pointer curves and keystroke rhythms. Avoid `evaluate_script` DOM `el.click()` or synthetic `dispatchEvent(new MouseEvent or KeyboardEvent)` (`isTrusted: false`). For inputs >= 100 chars on Puppeteer or `chrome-devtools-mcp`, prefer `type_text` (or chunked input) because Puppeteer `fill()` falls back to direct `el.value` assignment at 100+ chars.',
+                            '2. Start safely (single or parallel batch): call `start_profile` or `batch_profiles(action="start", profiles=[...])` (`background: true` is automatic). Drive multiple profiles concurrently using a single `mirage` MCP connection via `page_navigate`, `page_snapshot`, `page_click`, `page_type`, `page_scroll`, `page_screenshot`, `page_eval`, and `page_tabs` (each routes to its own profile-scoped Guarded CDP session). External Playwright/CDP clients can also connect directly to each profile\'s returned `wsEndpoint` (`browser.contexts()[0]`).',
+                            '3. Keep page interactions trusted: always use native `page_click`, `page_type`, `page_scroll` (or external native CDP click/type tools) so Guarded CDP shapes realistic pointer curves and keystroke rhythms. Avoid `page_eval` / `evaluate_script` DOM `el.click()` or synthetic `dispatchEvent(new MouseEvent or KeyboardEvent)` (`isTrusted: false`).',
                             '4. Inspect errors and recover autonomously: when any tool call fails or a CDP session stalls or disconnects, inspect the structured `error.details`, call `list_profiles(name="<ProfileName>", view="detail")`, or read `mirage://diagnostics` to see stalled CDP methods, disconnect reasons, and recent runtime warnings or errors, then decide whether to `rotate_ip`, `import_cookies`, reconnect, or restart the profile.',
-                            '5. Clean up: disconnect your CDP client when your task finishes so the profile immediately returns to `idle`. Call `stop_profile` only when you want to shut down the browser process (pass `force: true` only to terminate an active CDP session).',
+                            '5. Clean up: call `page_tabs(name="...", action="release")` (or disconnect your external CDP client) when your task finishes so the profile immediately returns to `idle`; idle built-in page sessions also auto-release after 60s. Call `stop_profile` or `batch_profiles(action="stop", ...)` only when shutting down browsers (pass `force: true` only to terminate an active CDP session).',
                         ];
                         return buildJsonRpcResult(id, {
                             contents: [
@@ -737,7 +1150,7 @@ export function createMcpHandler({
         }
     }
 
-    async function handlePayload(payload) {
+    async function handlePayload(payload, context = {}) {
         if (Array.isArray(payload)) {
             if (payload.length === 0) {
                 return buildJsonRpcError(
@@ -748,14 +1161,14 @@ export function createMcpHandler({
             }
             const responses = [];
             for (const item of payload) {
-                const res = await handleSingleMessage(item);
+                const res = await handleSingleMessage(item, context);
                 if (res !== null) {
                     responses.push(res);
                 }
             }
             return responses.length > 0 ? responses : null;
         }
-        return handleSingleMessage(payload);
+        return handleSingleMessage(payload, context);
     }
 
     return { handlePayload };

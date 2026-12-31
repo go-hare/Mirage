@@ -592,6 +592,16 @@ export function createAutomationBackend({
             };
         },
 
+        async resolveProfileSelector(selector = {}) {
+            const { env } = await findProfileBySelector(selector);
+            return {
+                id: env.id,
+                name: env.name,
+                browserEngine: env.browserEngine || 'fingerprint-chromium',
+                isRunning: Boolean(env.isRunning),
+            };
+        },
+
         async getDiagnostics({ profileId = undefined, name = undefined, limit = 30 } = {}) {
             let resolvedProfileId;
             let resolvedProfileName;

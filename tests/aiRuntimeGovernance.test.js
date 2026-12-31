@@ -351,7 +351,7 @@ test('End-to-end transparent concurrency coordination, zero manual-handoff block
     assert.match(playbookText, /status: "idle"/);
     assert.match(playbookText, /409 PROFILE_BUSY/);
     assert.match(playbookText, /mirage:\/\/diagnostics/);
-    assert.equal(/lease|checkpoint|captcha/i.test(playbookText), false);
+    assert.equal(/\blease\b|checkpoint|captcha/i.test(playbookText), false);
 });
 
 async function createMockUpstreamChrome() {

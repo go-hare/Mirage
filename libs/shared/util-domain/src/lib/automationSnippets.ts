@@ -1,4 +1,4 @@
-export type SnippetTab = 'cdpCode' | 'devtoolsMcp' | 'playwrightMcp';
+export type SnippetTab = 'mirageMcp' | 'cdpCode' | 'devtoolsMcp' | 'playwrightMcp';
 
 export const CHROME_DEVTOOLS_MCP_PACKAGE = 'chrome-devtools-mcp@1.14.0';
 export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp@0.0.86';
@@ -54,6 +54,20 @@ export function buildAutomationSnippet({
                   'const browser = await chromium.connectOverCDP(data.wsEndpoint);',
                   'const context = browser.contexts()[0];',
               ].join('\n');
+    }
+
+    if (tab === 'mirageMcp') {
+        return JSON.stringify(
+            {
+                mcpServers: {
+                    mirage: {
+                        url: mcpUrl,
+                    },
+                },
+            },
+            null,
+            2,
+        );
     }
 
     const mcpServers: Record<string, Record<string, unknown>> = {
@@ -133,6 +147,28 @@ export function buildAgentPlaybook({
                   '3. Attach to profile-scoped Guarded CDP: for parallel tasks, always connect to `data.wsEndpoint` via `chromium.connectOverCDP` and reuse `browser.contexts()[0]` (never create incognito contexts). Keyboard, mouse, and wheel inputs are humanized automatically.',
                   '4. Diagnose errors and recover autonomously: on any API error, CDP disconnect, or stalled command, inspect `error.details`, `GET /api/v1/profiles?name=<ProfileName>` diagnostics, or `GET /api/v1/diagnostics`, then decide whether to call `POST /api/v1/profiles/<id>/rotate-ip`, refresh cookies, reconnect, or restart the profile.',
                   '5. Clean up: call `await browser.close()` when finished to disconnect CDP and return the profile to `idle` immediately; call `POST /api/v1/profiles/stop` only when shutting down the browser process (pass `force: true` only to interrupt an active session).',
+              ].join('\n');
+    }
+
+    if (tab === 'mirageMcp') {
+        return isZh
+            ? [
+                  '# Mirage AI-First 多环境原生并发编排规则（单一 mirage MCP）',
+                  '',
+                  '1. 筛选与批量启动：调用 `list_profiles(status="idle")` 查找空闲环境，再通过 `batch_profiles(action="start", profiles=["Profile-A", "Profile-B"])` 或多次并行调用 `start_profile` 后台启动（不抢焦点）。',
+                  '2. 同步并发操作多环境：直接并行调用 `page_navigate`、`page_snapshot`、`page_click`、`page_type`、`page_scroll`、`page_screenshot`、`page_eval`、`page_tabs`，每个调用通过 `name` 或 `profileId` 自动路由到对应环境的独立 Guarded CDP 会话，无需 `switch_active_profile`。',
+                  '3. 保持拟人化与防泄露：键鼠与滚轮均经 Mirage Guarded CDP 自动整形为贝塞尔轨迹与自然击键节奏；`page_eval` 仅用于只读信息提取，避免直接改写 `.value` 或派发伪造事件。',
+                  '4. 故障诊断与恢复：遇 `409 PROFILE_BUSY`、断连或代理异常时，查看 `error.details` 或 `mirage://diagnostics` 决定换 IP、导入 Cookie 或重启对应环境。',
+                  '5. 自动与显式释放：任务结束后调用 `page_tabs(name="<环境名>", action="release")` 立即归还空闲池（空闲 60 秒也会自动释放）；仅需关闭浏览器进程时再调用 `stop_profile` 或 `batch_profiles(action="stop", ...)`。',
+              ].join('\n')
+            : [
+                  '# Mirage AI-First Multi-Profile Concurrent Playbook (single mirage MCP)',
+                  '',
+                  '1. Start profiles in parallel: call `batch_profiles(action="start", profiles=["Profile-A", "Profile-B"])` or issue parallel `start_profile` calls (background launch by default).',
+                  '2. Drive multiple profiles simultaneously: call `page_navigate`, `page_snapshot`, `page_click`, `page_type`, `page_scroll`, `page_screenshot`, `page_eval`, and `page_tabs` in parallel with each profile\'s `name` or `profileId` — no `switch_active_profile` needed.',
+                  '3. Keep interactions trusted: Guarded CDP automatically shapes clicks, scrolls, and typing into Bezier curves and human keystroke cadence; reserve `page_eval` for read-only extraction.',
+                  '4. Diagnose and recover: on `409 PROFILE_BUSY`, disconnects, or proxy failures, inspect `error.details` or `mirage://diagnostics` to decide whether to rotate IP, refresh cookies, or restart that profile.',
+                  '5. Release cleanly: call `page_tabs(name="<ProfileName>", action="release")` when done to return the profile to `idle` immediately (idle built-in sessions also auto-release after 60s). Use `stop_profile` or `batch_profiles(action="stop", ...)` only to close browser processes.',
               ].join('\n');
     }
 

@@ -74,6 +74,7 @@ export async function forwardJsonRpcOverHttp(
         fetchImpl = globalThis.fetch,
         timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
         negotiatedVersion,
+        sessionId,
     } = {},
 ) {
     if (typeof fetchImpl !== 'function') {
@@ -162,6 +163,7 @@ export async function forwardJsonRpcOverHttp(
             'Content-Type': 'application/json',
             Accept: 'application/json, text/event-stream',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
         };
         const response = await fetchImpl(endpointUrl, {
             method: 'POST',
@@ -169,6 +171,8 @@ export async function forwardJsonRpcOverHttp(
             body: bodyText,
             signal: controller.signal,
         });
+        const responseSessionId =
+            response.headers?.get?.('mcp-session-id') || sessionId || undefined;
 
         if (response.status === 202) {
             return {
@@ -176,6 +180,7 @@ export async function forwardJsonRpcOverHttp(
                 accepted: true,
                 responses: [],
                 response: null,
+                sessionId: responseSessionId,
             };
         }
 
@@ -191,6 +196,7 @@ export async function forwardJsonRpcOverHttp(
                 accepted: parsedList.length === 0,
                 responses: parsedList,
                 response: parsedList[0] ?? null,
+                sessionId: responseSessionId,
             };
         }
 
@@ -214,6 +220,7 @@ export async function forwardJsonRpcOverHttp(
                 accepted: false,
                 responses: [parsedBody],
                 response: parsedBody,
+                sessionId: responseSessionId,
             };
         }
 
@@ -301,6 +308,7 @@ export async function runStdioBridge({
 
     let writes = Promise.resolve();
     let negotiatedVersion;
+    let sessionId;
     const pending = new Set();
 
     const processLine = async (line) => {
@@ -313,8 +321,10 @@ export async function runStdioBridge({
             fetchImpl,
             timeoutMs,
             negotiatedVersion,
+            sessionId,
         });
         if (outcome.response?.result?.protocolVersion) negotiatedVersion = outcome.response.result.protocolVersion;
+        if (outcome.sessionId) sessionId = outcome.sessionId;
 
         if (outcome.error && errorOutput && typeof errorOutput.write === 'function') {
             errorOutput.write(`[mirage-mcp] ${outcome.error}\n`);

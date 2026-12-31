@@ -349,4 +349,34 @@ describe('ProfileDetailView pre-launch health check', () => {
     });
     expect(updateSpy).not.toHaveBeenCalled();
   });
+
+  it('shows AI controlled badge only when running with active CDP sessions', () => {
+    const { rerender } = render(
+      <ProfileDetailView
+        environment={{ ...SAMPLE_ENV, isRunning: true, activeCdpSessions: 0 }}
+        managedProxies={[]}
+        subscriptions={[]}
+        hasFingerprintKernel
+        requireHealthCheckOnLaunch
+        onInspectProxyLogs={vi.fn()}
+      />
+    );
+    expect(
+      screen.queryByText(/^(AI 操控中|AI controlled)$/i)
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <ProfileDetailView
+        environment={{ ...SAMPLE_ENV, isRunning: true, activeCdpSessions: 1 }}
+        managedProxies={[]}
+        subscriptions={[]}
+        hasFingerprintKernel
+        requireHealthCheckOnLaunch
+        onInspectProxyLogs={vi.fn()}
+      />
+    );
+    expect(
+      screen.getByText(/^(AI 操控中|AI controlled)$/i)
+    ).toBeInTheDocument();
+  });
 });

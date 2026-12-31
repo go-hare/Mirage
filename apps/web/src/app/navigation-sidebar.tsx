@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Bot,
   Copy,
   ExternalLink,
   Globe,
@@ -312,10 +313,20 @@ export function NavigationSidebar({
                         {isEphemeral ? t('临时', 'Temp') : t('持久', 'Saved')}
                       </span>
                       {env.isRunning ? (
-                        <span
-                          title={t('运行中', 'Running')}
-                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-                        />
+                        (env.activeCdpSessions ?? 0) > 0 ? (
+                          <span
+                            title={t('AI 正在操控此环境', 'Controlled by an AI agent')}
+                            className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:bg-violet-400/20 dark:text-violet-300"
+                          >
+                            <Bot className="h-2.5 w-2.5" />
+                            <span>AI</span>
+                          </span>
+                        ) : (
+                          <span
+                            title={t('运行中', 'Running')}
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                          />
+                        )
                       ) : null}
                     </div>
                     <div className="mt-0.5 truncate text-[11px] text-ink-muted">

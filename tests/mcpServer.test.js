@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { PassThrough } from 'node:stream';
+import WebSocket, { WebSocketServer } from 'ws';
 import { AutomationServer } from '../apps/desktop/src/transport/automationServer.js';
 import { AuditLogService } from '../apps/desktop/src/services/auditLogService.js';
 import { createAutomationBackend } from '../apps/desktop/src/services/automationService.js';
@@ -230,7 +231,7 @@ test('stdio keeps the negotiated version and answers ping while an ordered profi
     assert.ok(calls.filter(call => call.id !== 1).every(call => call.version === '2025-11-25'));
 });
 
-test('MCP handler exposes strictly the 5 profile infrastructure tools and supports profileId or name', async () => {
+test('MCP handler exposes the 14 profile and concurrent page automation tools and supports profileId or name', async () => {
     assert.deepEqual(
         MCP_TOOLS.map((t) => t.name),
         [
@@ -239,6 +240,15 @@ test('MCP handler exposes strictly the 5 profile infrastructure tools and suppor
             'stop_profile',
             'switch_active_profile',
             'manage_profile',
+            'batch_profiles',
+            'page_tabs',
+            'page_navigate',
+            'page_snapshot',
+            'page_click',
+            'page_type',
+            'page_scroll',
+            'page_screenshot',
+            'page_eval',
         ],
     );
 
@@ -262,7 +272,7 @@ test('MCP handler exposes strictly the 5 profile infrastructure tools and suppor
         id: 2,
         method: 'tools/list',
     });
-    assert.equal(toolsRes.result.tools.length, 5);
+    assert.equal(toolsRes.result.tools.length, 14);
 
     // Start profile by name ("work-us") without needing UUID lookup first; defaults background=true
     const startPrimary = await handler.handlePayload({
@@ -500,7 +510,7 @@ test('Streamable HTTP /mcp + tokenless stdio bridge round-trip cleanly on 127.0.
         { apiUrl: baseUrl },
     );
     assert.equal(directForward.status, 200);
-    assert.equal(directForward.response.result.tools.length, 5);
+    assert.equal(directForward.response.result.tools.length, 14);
 
     // Full stdio bridge stream test
     const input = new PassThrough();
@@ -783,4 +793,449 @@ test('list_profiles supports exact name filter, unknown args return actionable d
     const playbookText = playbookRes.result.contents[0].text;
     assert.match(playbookText, /mirage:\/\/diagnostics/);
     assert.equal(/captcha/i.test(playbookText), false);
+});
+
+test('Native MCP supports concurrent multi-profile page automation, humanized input, 409 lock/release, Camoufox guard, and Fail-Closed proxy isolation', async (t) => {
+    async function createMockBrowser(label, initialUrl) {
+        const commands = [];
+        let currentUrl = initialUrl;
+        let currentTitle = `${label} Home`;
+        const targetId = `target-${label}`;
+        const sessionId = `sid-${label}`;
+        const wss = new WebSocketServer({ host: '127.0.0.1', port: 0, path: '/devtools/browser/internal' });
+        await new Promise((resolve) => wss.once('listening', resolve));
+        const port = wss.address().port;
+
+        wss.on('connection', (ws) => {
+            ws.on('message', (raw) => {
+                const msg = JSON.parse(raw.toString('utf8'));
+                commands.push({ method: msg.method, params: msg.params, sessionId: msg.sessionId });
+                if (msg.method === 'Target.getTargets') {
+                    ws.send(JSON.stringify({
+                        id: msg.id,
+                        result: {
+                            targetInfos: [
+                                { targetId, type: 'page', title: currentTitle, url: currentUrl },
+                            ],
+                        },
+                    }));
+                    return;
+                }
+                if (msg.method === 'Target.attachToTarget') {
+                    ws.send(JSON.stringify({ id: msg.id, result: { sessionId } }));
+                    return;
+                }
+                if (msg.method === 'Page.enable') {
+                    ws.send(JSON.stringify({ id: msg.id, sessionId: msg.sessionId, result: {} }));
+                    return;
+                }
+                if (msg.method === 'Page.navigate') {
+                    currentUrl = msg.params.url;
+                    currentTitle = `${label} Navigated`;
+                    setTimeout(() => {
+                        ws.send(JSON.stringify({
+                            method: 'Page.loadEventFired',
+                            sessionId: msg.sessionId,
+                            params: { timestamp: Date.now() },
+                        }));
+                    }, 15);
+                    ws.send(JSON.stringify({ id: msg.id, sessionId: msg.sessionId, result: { frameId: 'f1' } }));
+                    return;
+                }
+                if (msg.method === 'Runtime.evaluate') {
+                    const expr = String(msg.params?.expression || '');
+                    let value = null;
+                    if (expr.includes('mirage.snapshot.refs')) {
+                        if (expr.includes('scrollIntoView')) {
+                            value = { ok: true, x: 120, y: 80, width: 80, height: 32, tag: 'button', disabled: false };
+                        } else {
+                            value = {
+                                url: currentUrl,
+                                title: currentTitle,
+                                viewport: { width: 1280, height: 720 },
+                                elementCount: 1,
+                                truncated: false,
+                                elements: [
+                                    { ref: 'e1', tag: 'button', label: `${label} Submit`, x: 120, y: 80 },
+                                ],
+                                textPreview: `Hello from ${label}`,
+                            };
+                        }
+                    } else if (expr.includes('location.href')) {
+                        value = expr.includes('document.title')
+                            ? { url: currentUrl, title: currentTitle }
+                            : currentUrl;
+                    } else if (expr.includes('window.innerWidth')) {
+                        value = { w: 1280, h: 720 };
+                    } else {
+                        value = { label, url: currentUrl };
+                    }
+                    ws.send(JSON.stringify({
+                        id: msg.id,
+                        sessionId: msg.sessionId,
+                        result: { result: { type: 'object', value } },
+                    }));
+                    return;
+                }
+                if (msg.method === 'Page.captureScreenshot') {
+                    const pngBase64 = Buffer.from(`png-${label}`).toString('base64');
+                    ws.send(JSON.stringify({
+                        id: msg.id,
+                        sessionId: msg.sessionId,
+                        result: { data: pngBase64 },
+                    }));
+                    return;
+                }
+                ws.send(JSON.stringify({ id: msg.id, sessionId: msg.sessionId, result: {} }));
+            });
+        });
+
+        return {
+            port,
+            wsEndpoint: `ws://127.0.0.1:${port}/devtools/browser/internal`,
+            commands,
+            close: () => new Promise((resolve) => wss.close(resolve)),
+        };
+    }
+
+    const browserA = await createMockBrowser('alpha', 'https://alpha.example.com/');
+    const browserB = await createMockBrowser('beta', 'https://beta.example.com/');
+    const proxyA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const proxyB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const profileCamou = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const proxyStates = new Map([
+        [proxyA, { id: proxyA, name: 'proxy-a', type: 'socks5', status: 'running' }],
+        [proxyB, { id: proxyB, name: 'proxy-b', type: 'socks5', status: 'running' }],
+    ]);
+    const proxyListeners = new Set();
+
+    const profiles = new Map([
+        [PROFILE_1, { id: PROFILE_1, name: 'alpha', groupName: 'g', proxyId: proxyA, browserEngine: 'fingerprint-chromium', isRunning: false }],
+        [PROFILE_2, { id: PROFILE_2, name: 'beta', groupName: 'g', proxyId: proxyB, browserEngine: 'fingerprint-chromium', isRunning: false }],
+        [profileCamou, { id: profileCamou, name: 'fox', groupName: 'g', browserEngine: 'camoufox', isRunning: true }],
+    ]);
+    const connByProfile = new Map([
+        [PROFILE_1, { debugPort: browserA.port, wsEndpoint: browserA.wsEndpoint }],
+        [PROFILE_2, { debugPort: browserB.port, wsEndpoint: browserB.wsEndpoint }],
+    ]);
+
+    const environmentService = {
+        getAllEnvironments: async () => Array.from(profiles.values()).map((p) => structuredClone(p)),
+        getActiveEnvironment: async (id) => (profiles.has(id) ? structuredClone(profiles.get(id)) : null),
+        launchEnvironmentForAutomation: async (id) => {
+            const p = profiles.get(id);
+            p.isRunning = true;
+            return connByProfile.get(id);
+        },
+        closeEnvironment: async (id) => {
+            const p = profiles.get(id);
+            p.isRunning = false;
+            return true;
+        },
+        getAutomationConnectionInfo: async (id) => (profiles.get(id)?.isRunning ? connByProfile.get(id) : null),
+    };
+    const proxyService = {
+        list: () => Array.from(proxyStates.values()),
+        isRunning: (id) => proxyStates.get(id)?.status === 'running',
+        subscribe: (fn) => {
+            proxyListeners.add(fn);
+            return () => proxyListeners.delete(fn);
+        },
+    };
+    const backend = createAutomationBackend({ environmentService, proxyService });
+    const server = new AutomationServer({
+        backend,
+        cdpGuardOptions: {
+            humanizeInput: true,
+            mcpPageIdleTimeoutMs: 250,
+            randInt: () => 5,
+        },
+    });
+    const { port } = await server.start({ port: 0 });
+    t.after(async () => {
+        await server.stop();
+        await browserA.close();
+        await browserB.close();
+    });
+
+    const callTool = async (id, name, args) => {
+        const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id,
+                method: 'tools/call',
+                params: { name, arguments: args },
+            }),
+        });
+        return res.json();
+    };
+
+    // 1. Batch start both profiles in one call
+    const batchRes = await callTool(1, 'batch_profiles', {
+        action: 'start',
+        profiles: ['alpha', 'beta'],
+        concurrency: 2,
+    });
+    assert.equal(batchRes.result.isError, false);
+    assert.equal(batchRes.result.structuredContent.succeeded, 2);
+    assert.equal(batchRes.result.structuredContent.failed, 0);
+
+    // 2. Concurrent page_navigate across alpha and beta via single MCP endpoint
+    const [navA, navB] = await Promise.all([
+        callTool(2, 'page_navigate', { name: 'alpha', url: 'https://alpha.example.com/app' }),
+        callTool(3, 'page_navigate', { name: 'beta', url: 'https://beta.example.com/app' }),
+    ]);
+    assert.equal(navA.result.isError, false);
+    assert.equal(navB.result.isError, false);
+    assert.equal(navA.result.structuredContent.url, 'https://alpha.example.com/app');
+    assert.equal(navB.result.structuredContent.url, 'https://beta.example.com/app');
+
+    // 3. Concurrent snapshot, click, type, scroll, screenshot, and eval
+    const [snapA, snapB] = await Promise.all([
+        callTool(4, 'page_snapshot', { name: 'alpha' }),
+        callTool(5, 'page_snapshot', { name: 'beta' }),
+    ]);
+    assert.match(snapA.result.content[0].text, /alpha Submit/);
+    assert.match(snapB.result.content[0].text, /beta Submit/);
+
+    const [clickA, typeB] = await Promise.all([
+        callTool(6, 'page_click', { name: 'alpha', ref: 'e1' }),
+        callTool(7, 'page_type', { name: 'beta', ref: 'e1', text: 'hi' }),
+    ]);
+    assert.equal(clickA.result.isError, false);
+    assert.equal(typeB.result.isError, false);
+    assert.ok(browserA.commands.some((c) => c.method === 'Input.dispatchMouseEvent' && c.params?.type === 'mousePressed'));
+    assert.ok(browserB.commands.some((c) => c.method === 'Input.dispatchKeyEvent'));
+
+    const [scrollA, shotB, evalA] = await Promise.all([
+        callTool(8, 'page_scroll', { name: 'alpha', direction: 'down', amount: 400 }),
+        callTool(9, 'page_screenshot', { name: 'beta', format: 'png' }),
+        callTool(10, 'page_eval', { name: 'alpha', expression: '({ ok: true })' }),
+    ]);
+    assert.equal(scrollA.result.isError, false);
+    assert.equal(shotB.result.content[0].type, 'image');
+    assert.equal(shotB.result.content[0].mimeType, 'image/png');
+    assert.equal(Buffer.from(shotB.result.content[0].data, 'base64').toString('utf8'), 'png-beta');
+    assert.equal(evalA.result.structuredContent.value.label, 'alpha');
+
+    // 4. External CDP client receives 409 PROFILE_BUSY while MCP pool holds alpha
+    const busyStatus = await new Promise((resolve) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/browser/${PROFILE_1}`);
+        ws.once('unexpected-response', (_req, res) => {
+            res.resume();
+            resolve(res.statusCode);
+        });
+        ws.once('open', () => {
+            ws.close();
+            resolve(200);
+        });
+        ws.once('error', () => resolve(0));
+    });
+    assert.equal(busyStatus, 409);
+
+    // 5. Explicit release unlocks alpha for external CDP immediately
+    const relA = await callTool(11, 'page_tabs', { name: 'alpha', action: 'release' });
+    assert.equal(relA.result.structuredContent.released, true);
+    const unlockedStatus = await new Promise((resolve) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/browser/${PROFILE_1}`);
+        ws.once('open', () => {
+            ws.close();
+            resolve(200);
+        });
+        ws.once('unexpected-response', (_req, res) => {
+            res.resume();
+            resolve(res.statusCode);
+        });
+    });
+    assert.equal(unlockedStatus, 200);
+
+    // 6. Auto-idle timeout releases beta cleanly (mcpPageIdleTimeoutMs = 250ms)
+    await new Promise((r) => setTimeout(r, 380));
+    assert.equal(server.mcpPageSessionPool.getActivePoolSize(), 0);
+
+    // 7. Camoufox profile returns ENGINE_NOT_SUPPORTED
+    const foxRes = await callTool(12, 'page_snapshot', { name: 'fox' });
+    assert.equal(foxRes.result.isError, true);
+    assert.equal(foxRes.result.structuredContent.error.code, 'ENGINE_NOT_SUPPORTED');
+
+    // 8. Fail-Closed proxy drop disconnects alpha while beta remains active
+    await Promise.all([
+        callTool(13, 'page_snapshot', { name: 'alpha' }),
+        callTool(14, 'page_snapshot', { name: 'beta' }),
+    ]);
+    assert.equal(server.mcpPageSessionPool.getActivePoolSize(), 2);
+    proxyStates.set(proxyA, { id: proxyA, name: 'proxy-a', type: 'socks5', status: 'stopped' });
+    for (const fn of proxyListeners) fn({ kind: 'state' });
+    await new Promise((r) => setTimeout(r, 80));
+    const betaStillAlive = await callTool(15, 'page_eval', { name: 'beta', expression: '({ ok: true })' });
+    assert.equal(betaStillAlive.result.isError, false);
+    const alphaBlocked = await callTool(16, 'page_eval', { name: 'alpha', expression: '({ ok: true })' });
+    assert.equal(alphaBlocked.result.isError, true);
+    assert.equal(alphaBlocked.result.structuredContent.error.code, 'PROXY_NOT_RUNNING');
+});
+
+test('Built-in MCP enforces strict single-Agent per-profile ownership via Mcp-Session-Id, DELETE /mcp, and explicit agentId', async (t) => {
+    async function createMockBrowser(label) {
+        const wss = new WebSocketServer({ host: '127.0.0.1', port: 0, path: '/devtools/browser/internal' });
+        await new Promise((resolve) => wss.once('listening', resolve));
+        const port = wss.address().port;
+        wss.on('connection', (ws) => {
+            ws.on('message', (raw) => {
+                const msg = JSON.parse(raw.toString('utf8'));
+                if (msg.method === 'Target.getTargets') {
+                    ws.send(JSON.stringify({
+                        id: msg.id,
+                        result: { targetInfos: [{ targetId: `t-${label}`, type: 'page', title: label, url: `https://${label}.example.com/` }] },
+                    }));
+                    return;
+                }
+                if (msg.method === 'Target.attachToTarget') {
+                    ws.send(JSON.stringify({ id: msg.id, result: { sessionId: `s-${label}` } }));
+                    return;
+                }
+                if (msg.method === 'Runtime.evaluate') {
+                    ws.send(JSON.stringify({
+                        id: msg.id,
+                        sessionId: msg.sessionId,
+                        result: { result: { type: 'object', value: { url: `https://${label}.example.com/`, title: label, viewport: { width: 1280, height: 720 }, elementCount: 0, truncated: false, elements: [], textPreview: label } } },
+                    }));
+                    return;
+                }
+                ws.send(JSON.stringify({ id: msg.id, sessionId: msg.sessionId, result: {} }));
+            });
+        });
+        return { port, wsEndpoint: `ws://127.0.0.1:${port}/devtools/browser/internal`, close: () => new Promise((r) => wss.close(r)) };
+    }
+
+    const bA = await createMockBrowser('alpha');
+    const bB = await createMockBrowser('beta');
+    const profiles = new Map([
+        [PROFILE_1, { id: PROFILE_1, name: 'alpha', groupName: 'g', browserEngine: 'fingerprint-chromium', isRunning: true }],
+        [PROFILE_2, { id: PROFILE_2, name: 'beta', groupName: 'g', browserEngine: 'fingerprint-chromium', isRunning: true }],
+    ]);
+    const conns = new Map([
+        [PROFILE_1, { debugPort: bA.port, wsEndpoint: bA.wsEndpoint }],
+        [PROFILE_2, { debugPort: bB.port, wsEndpoint: bB.wsEndpoint }],
+    ]);
+    const backend = createAutomationBackend({
+        environmentService: {
+            getAllEnvironments: async () => Array.from(profiles.values()).map((p) => structuredClone(p)),
+            getActiveEnvironment: async (id) => (profiles.has(id) ? structuredClone(profiles.get(id)) : null),
+            getAutomationConnectionInfo: async (id) => conns.get(id) || null,
+        },
+        proxyService: { list: () => [], isRunning: () => true, subscribe: () => () => {} },
+    });
+    const server = new AutomationServer({ backend });
+    const { port } = await server.start({ port: 0 });
+    t.after(async () => {
+        await server.stop();
+        await bA.close();
+        await bB.close();
+    });
+
+    const postMcp = async (body, sessionId = '') => {
+        const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
+            },
+            body: JSON.stringify(body),
+        });
+        return {
+            sessionId: res.headers.get('mcp-session-id') || '',
+            json: await res.json(),
+        };
+    };
+
+    const initA = await postMcp({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
+    const initB = await postMcp({ jsonrpc: '2.0', id: 2, method: 'initialize', params: {} });
+    assert.ok(initA.sessionId);
+    assert.ok(initB.sessionId);
+    assert.notEqual(initA.sessionId, initB.sessionId);
+
+    // Agent A locks alpha
+    const snapA = await postMcp({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'page_snapshot', arguments: { name: 'alpha' } },
+    }, initA.sessionId);
+    assert.equal(snapA.json.result.isError, false);
+    assert.equal(server.mcpPageSessionPool.getProfileOwner(PROFILE_1), initA.sessionId);
+
+    // Agent B is blocked on alpha (snapshot, click, and release without force)
+    const blockedSnap = await postMcp({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'page_snapshot', arguments: { name: 'alpha' } },
+    }, initB.sessionId);
+    assert.equal(blockedSnap.json.result.isError, true);
+    assert.equal(blockedSnap.json.result.structuredContent.error.code, 'PROFILE_BUSY');
+    assert.equal(blockedSnap.json.result.structuredContent.error.details.occupiedBy, initA.sessionId);
+
+    const blockedRelease = await postMcp({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'page_tabs', arguments: { name: 'alpha', action: 'release' } },
+    }, initB.sessionId);
+    assert.equal(blockedRelease.json.result.isError, true);
+    assert.equal(blockedRelease.json.result.structuredContent.error.code, 'PROFILE_BUSY');
+
+    // Agent B operates beta concurrently without conflict
+    const betaOk = await postMcp({
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'tools/call',
+        params: { name: 'page_snapshot', arguments: { name: 'beta' } },
+    }, initB.sessionId);
+    assert.equal(betaOk.json.result.isError, false);
+
+    // DELETE /mcp with Agent A's Mcp-Session-Id immediately releases alpha
+    const delRes = await fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'DELETE',
+        headers: { 'Mcp-Session-Id': initA.sessionId },
+    });
+    assert.equal(delRes.status, 204);
+    assert.equal(server.mcpPageSessionPool.getProfileOwner(PROFILE_1), null);
+
+    // Now Agent B acquires alpha
+    const acquiredByB = await postMcp({
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: { name: 'page_snapshot', arguments: { name: 'alpha' } },
+    }, initB.sessionId);
+    assert.equal(acquiredByB.json.result.isError, false);
+    assert.equal(server.mcpPageSessionPool.getProfileOwner(PROFILE_1), initB.sessionId);
+
+    // Force-release alpha, then verify explicit agentId isolation without Mcp-Session-Id
+    await postMcp({
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'tools/call',
+        params: { name: 'page_tabs', arguments: { name: 'alpha', action: 'release', force: true } },
+    }, initA.sessionId);
+
+    const w1 = await postMcp({
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: { name: 'page_snapshot', arguments: { name: 'alpha', agentId: 'worker-1' } },
+    });
+    assert.equal(w1.json.result.isError, false);
+
+    const w2 = await postMcp({
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'tools/call',
+        params: { name: 'page_snapshot', arguments: { name: 'alpha', agentId: 'worker-2' } },
+    });
+    assert.equal(w2.json.result.isError, true);
+    assert.equal(w2.json.result.structuredContent.error.code, 'PROFILE_BUSY');
+    assert.equal(w2.json.result.structuredContent.error.details.occupiedBy, 'worker-1');
 });
